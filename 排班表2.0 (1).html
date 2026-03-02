@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>手机端排班表</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "微软雅黑", sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding: 8px;
+        }
+        .container {
+            max-width: 100%;
+            background-color: #fff;
+            border-radius: 6px;
+            padding: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        /* 公告按钮+弹窗样式 */
+        .notice-btn {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 80px;
+            height: 32px;
+            font-size: 12px;
+            border: 1px solid #1E90FF;
+            border-radius: 4px;
+            background: #f0f8ff;
+            color: #1E90FF;
+            cursor: pointer;
+            z-index: 10;
+        }
+        .notice-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .notice-modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .notice-content {
+            width: 90%;
+            max-width: 400px;
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .notice-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .notice-section {
+            margin-bottom: 12px;
+        }
+        .notice-section h4 {
+            font-size: 14px;
+            color: #1E90FF;
+            margin-bottom: 6px;
+        }
+        .notice-section ul {
+            padding-left: 20px;
+            font-size: 13px;
+            color: #666;
+            line-height: 1.6;
+        }
+        .notice-close {
+            width: 100%;
+            height: 36px;
+            margin-top: 15px;
+            border: none;
+            border-radius: 4px;
+            background: #1E90FF;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        /* 右上角操作按钮 */
+        .num-select {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 70px;
+            height: 32px;
+            font-size: 14px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            text-align: center;
+            background: #fff;
+            color: #333;
+            cursor: pointer;
+        }
+        .rename-btn {
+            position: absolute;
+            top: 10px;
+            right: 90px;
+            width: 60px;
+            height: 32px;
+            font-size: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: #fff;
+            color: #333;
+            cursor: pointer;
+        }
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 160px;
+            width: 60px;
+            height: 32px;
+            font-size: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: #ff4444;
+            color: #fff;
+            cursor: pointer;
+        }
+        .delete-btn:disabled {
+            background: #cccccc;
+            color: #666;
+            cursor: not-allowed;
+            border-color: #999;
+        }
+        .title {
+            font-size: 18px;
+            font-weight: bold;
+            text-align: center;
+            margin: 45px 0 12px;
+            color: #333;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .tab-btn {
+            flex: 1;
+            min-width: 70px;
+            height: 36px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: #00FF4C;
+            color: #333;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .tab-btn.active {
+            background: #FF4200;
+            color: #fff;
+            border-color: #FF4200;
+        }
+        .schedule-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-bottom: 15px;
+        }
+        .schedule-table th, .schedule-table td {
+            border: 1px solid #ddd;
+            padding: 4px 2px;
+            text-align: center;
+            white-space: nowrap;
+        }
+        .schedule-table th {
+            background: #f2f2f2;
+            color: #333;
+            font-weight: bold;
+        }
+        .schedule-table td:first-child,
+        .schedule-table th:first-child {
+            font-size: 10px;
+            width: 18%;
+            min-width: 0;
+        }
+        .schedule-table th:not(:first-child) {
+            width: 16.4%;
+        }
+        .edit-input, .time-input {
+            width: 100%;
+            height: 24px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 0 2px;
+            font-size: 10px;
+            text-align: center;
+            outline: none;
+        }
+        .edit-input:focus, .time-input:focus {
+            border-color: #FF4200;
+        }
+        .time-input {
+            background: #f9f9f9;
+        }
+        .time-input:focus {
+            background: #fff;
+        }
+        /* 行操作图标 */
+        .row-op-group {
+            display: flex;
+            gap: 50px;
+            justify-content: center;
+            margin: 10px 0;
+        }
+        .row-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .row-add {
+            background: #00cc66;
+            color: #fff;
+        }
+        .row-add:hover {
+            background: #00b359;
+            transform: scale(1.05);
+        }
+        .row-del {
+            background: #ff4444;
+            color: #fff;
+        }
+        .row-del:disabled {
+            background: #cccccc;
+            color: #666;
+            cursor: not-allowed;
+            opacity: 0.7;
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button class="notice-btn" id="noticeBtn">更新公告</button>
+        <button class="delete-btn" id="deleteBtn" disabled>删除</button>
+        <button class="rename-btn" id="renameBtn">重命名</button>
+        <select class="num-select" id="numSelect">
+            <option value="4" selected>4</option>
+            <option value="3">3</option>
+            <option value="add">+</option>
+        </select>
+        
+        <div class="title">排班表</div>
+        <div class="btn-group">
+            <button class="tab-btn active" data-tab="tab1">白（工作日）</button>
+            <button class="tab-btn" data-tab="tab2">白（休息）</button>
+            <button class="tab-btn" data-tab="tab3">上夜（工作日）</button>
+            <button class="tab-btn" data-tab="tab4">下夜（工作日）</button>
+            <button class="tab-btn" data-tab="tab5">上夜（休息）</button>
+            <button class="tab-btn" data-tab="tab6">下夜（休息）</button>
+        </div>
+        
+        <table class="schedule-table" id="scheduleTable"></table>
+        <div class="row-op-group">
+            <button class="row-icon row-add" id="rowAddBtn">+</button>
+            <button class="row-icon row-del" id="rowDelBtn">-</button>
+        </div>
+    </div>
+
+    <!-- 公告弹窗（替换为新版更新内容） -->
+    <div class="notice-modal" id="noticeModal">
+        <div class="notice-content">
+            <h3 class="notice-title">排班表2.0版本 更新公告</h3>
+            
+            <div class="notice-section">
+                <h4>一、核心体验优化</h4>
+                <ul>
+                    <li>优化班次切换逻辑，修复安卓端切换班次不置顶问题，操作更流畅；</li>
+                    <li>新增时间列可编辑功能，支持自定义时段，排班配置更灵活；</li>
+                    <li>新增表格行增删功能，可按需增加/删除排班时段，适配不同场景需求。</li>
+                </ul>
+            </div>
+            
+            <div class="notice-section">
+                <h4>二、功能配置精细化</h4>
+                <ul>
+                    <li>新增左上角Tab标签管理，支持灵活配置、新增/删除标签，班组配置更自由；</li>
+                    <li>新增Tab标签重命名功能，可自定义标签名称，排班场景更清晰；</li>
+                    <li>保留所有原有核心操作逻辑，操作习惯无缝衔接，无需重新适应。</li>
+                </ul>
+            </div>
+            
+            <div class="notice-section">
+                <h4>三、信息与交互升级</h4>
+                <ul>
+                    <li>新增更新公告入口，版本更新内容一键触达，信息同步更及时；</li>
+                    <li>优化交互体验，适配移动端操作，整体使用更便捷高效。</li>
+                </ul>
+            </div>
+            
+            <button class="notice-close" id="noticeClose">关闭</button>
+        </div>
+    </div>
+
+    <script>
+        // 基础配置
+        const timeData = {
+            tab1: ["9-10", "10-11", "11-12", "12-13", "13-14", "14-15", "15-16", "16-17", "17-18(高峰)"],
+            tab2: ["9-10", "10-11", "11-12", "12-13", "13-14", "14-15", "15-16", "16-17", "17-18"],
+            tab3: ["18-19(高峰)", "19-20", "20-21", "21-22", "22-23", "23-24"],
+            tab4: ["5-6", "6-7", "7-8(高峰)", "8-9(高峰)"],
+            tab5: ["18-19", "19-20", "20-21", "21-22", "22-23", "23-24"],
+            tab6: ["5-6", "6-7", "7-8", "8-9"]
+        };
+        const jobs = ["站台岗", "票亭岗", "机动1", "机动2", "加岗"];
+
+        // DOM元素
+        const els = {
+            tabBtns: document.querySelectorAll('.tab-btn'),
+            table: document.getElementById('scheduleTable'),
+            numSelect: document.getElementById('numSelect'),
+            renameBtn: document.getElementById('renameBtn'),
+            deleteBtn: document.getElementById('deleteBtn'),
+            rowAddBtn: document.getElementById('rowAddBtn'),
+            rowDelBtn: document.getElementById('rowDelBtn'),
+            noticeBtn: document.getElementById('noticeBtn'),
+            noticeModal: document.getElementById('noticeModal'),
+            noticeClose: document.getElementById('noticeClose')
+        };
+
+        // 状态变量
+        let currentTab = 'tab1';
+        let currentNum = '4';
+        let original4 = localStorage.getItem('original4Alias') || '4';
+        let pageNames = JSON.parse(localStorage.getItem('schedulePageNames')) || ['3', '4'];
+        let focusTarget = { type: '', index: -1, jobIndex: -1 };
+
+        // 初始化
+        init();
+
+        // 初始化函数
+        function init() {
+            // 绑定公告事件
+            els.noticeBtn.addEventListener('click', () => {
+                els.noticeModal.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            });
+            els.noticeClose.addEventListener('click', closeNotice);
+            els.noticeModal.addEventListener('click', (e) => e.target === els.noticeModal && closeNotice());
+
+            // 初始化下拉框+删除按钮
+            renderSelect();
+            updateDeleteBtn();
+
+            // 绑定行操作事件
+            els.rowAddBtn.addEventListener('click', addRow);
+            els.rowDelBtn.addEventListener('click', delRow);
+
+            // 绑定Tab切换
+            els.tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    els.tabBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentTab = btn.dataset.tab;
+                    renderTable(currentTab);
+                    updateRowDelBtn();
+                    window.scrollTo(0, 0);
+                });
+            });
+
+            // 绑定下拉框事件
+            els.numSelect.addEventListener('change', handleSelectChange);
+
+            // 绑定重命名/删除事件
+            els.renameBtn.addEventListener('click', renamePage);
+            els.deleteBtn.addEventListener('click', deletePage);
+
+            // 初始渲染表格
+            renderTable(currentTab);
+        }
+
+        // 关闭公告弹窗
+        function closeNotice() {
+            els.noticeModal.classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        // 渲染下拉框
+        function renderSelect() {
+            els.numSelect.innerHTML = '';
+            // 添加原始4
+            const opt4 = document.createElement('option');
+            opt4.value = original4;
+            opt4.textContent = original4;
+            opt4.selected = true;
+            els.numSelect.appendChild(opt4);
+            // 添加其他页面
+            pageNames.forEach(name => {
+                if (name !== original4) {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = name;
+                    els.numSelect.appendChild(opt);
+                }
+            });
+            // 添加+按钮
+            const optAdd = document.createElement('option');
+            optAdd.value = 'add';
+            optAdd.textContent = '+';
+            els.numSelect.appendChild(optAdd);
+        }
+
+        // 更新删除按钮状态
+        function updateDeleteBtn() {
+            const is4 = currentNum === original4;
+            const onlyOne = pageNames.length <= 1;
+            els.deleteBtn.disabled = is4 || onlyOne;
+        }
+
+        // 保存页面名称
+        function savePageNames() {
+            localStorage.setItem('schedulePageNames', JSON.stringify(pageNames));
+            localStorage.setItem('original4Alias', original4);
+        }
+
+        // 下拉框切换处理
+        function handleSelectChange() {
+            const val = this.value;
+            if (val === 'add') {
+                const newName = prompt('请输入新切换页名称：', '新页面')?.trim();
+                if (!newName) {
+                    this.value = currentNum;
+                    return;
+                }
+                if (pageNames.includes(newName)) {
+                    alert('该名称已存在！');
+                    this.value = currentNum;
+                    return;
+                }
+                pageNames.push(newName);
+                savePageNames();
+                renderSelect();
+                this.value = newName;
+                currentNum = newName;
+                updateDeleteBtn();
+                renderTable(currentTab);
+            } else {
+                currentNum = val;
+                updateDeleteBtn();
+                renderTable(currentTab);
+            }
+            window.scrollTo(0, 0);
+        }
+
+        // 重命名页面
+        function renamePage() {
+            if (currentNum === 'add') return;
+            const newName = prompt(`请输入「${currentNum}」的新名称：`, currentNum)?.trim();
+            if (!newName) return;
+            if (pageNames.includes(newName)) {
+                alert('该名称已存在！');
+                return;
+            }
+            // 更新原始4别名
+            if (currentNum === original4) original4 = newName;
+            // 迁移数据
+            migrateData(currentNum, newName);
+            // 更新列表
+            const idx = pageNames.findIndex(n => n === currentNum);
+            pageNames[idx] = newName;
+            savePageNames();
+            // 更新状态
+            currentNum = newName;
+            renderSelect();
+            els.numSelect.value = newName;
+            updateDeleteBtn();
+            renderTable(currentTab);
+            window.scrollTo(0, 0);
+        }
+
+        // 删除页面
+        function deletePage() {
+            if (!confirm(`确定删除「${currentNum}」页面吗？`)) return;
+            if (currentNum === original4) {
+                alert('原始4页面不可删除！');
+                return;
+            }
+            // 删除数据
+            deletePageData(currentNum);
+            // 移除页面
+            const idx = pageNames.findIndex(n => n === currentNum);
+            pageNames.splice(idx, 1);
+            savePageNames();
+            // 切回原始4
+            currentNum = original4;
+            renderSelect();
+            els.numSelect.value = original4;
+            updateDeleteBtn();
+            renderTable(currentTab);
+            window.scrollTo(0, 0);
+        }
+
+        // 新增行
+        function addRow() {
+            const timeList = getTimeList(currentNum, currentTab);
+            timeList.push('自定义时段');
+            saveTimeList(currentNum, currentTab, timeList);
+            renderTable(currentTab);
+            updateRowDelBtn();
+            window.scrollTo(0, 0);
+        }
+
+        // 删除行
+        function delRow() {
+            const timeList = getTimeList(currentNum, currentTab);
+            if (timeList.length <= 1) {
+                alert('最少需要保留一行！');
+                return;
+            }
+            if (!confirm('确定删除最后一行吗？')) return;
+            const delTime = timeList.pop();
+            saveTimeList(currentNum, currentTab, timeList);
+            deleteRowData(currentNum, currentTab, delTime);
+            renderTable(currentTab);
+            updateRowDelBtn();
+            window.scrollTo(0, 0);
+        }
+
+        // 更新行删除按钮状态
+        function updateRowDelBtn() {
+            const timeList = getTimeList(currentNum, currentTab);
+            const disabled = timeList.length <= 1;
+            els.rowDelBtn.disabled = disabled;
+            els.rowDelBtn.title = disabled ? '最少需要保留一行，无法删除' : '删除最后一行';
+        }
+
+        // 获取时间列表
+        function getTimeList(page, tab) {
+            const key = `${page}_${tab}_timeList`;
+            const saved = localStorage.getItem(key);
+            return saved ? JSON.parse(saved) : timeData[tab];
+        }
+
+        // 保存时间列表
+        function saveTimeList(page, tab, list) {
+            const key = `${page}_${tab}_timeList`;
+            localStorage.setItem(key, JSON.stringify(list));
+        }
+
+        // 迁移数据
+        function migrateData(oldName, newName) {
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith(`${oldName}_`)) {
+                    const newKey = key.replace(`${oldName}_`, `${newName}_`);
+                    localStorage.setItem(newKey, localStorage.getItem(key));
+                    localStorage.removeItem(key);
+                }
+            }
+        }
+
+        // 删除页面数据
+        function deletePageData(page) {
+            const keys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith(`${page}_`)) keys.push(key);
+            }
+            keys.forEach(key => localStorage.removeItem(key));
+        }
+
+        // 删除行数据
+        function deleteRowData(page, tab, time) {
+            const keys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.startsWith(`${page}_${tab}_${time}_job`)) keys.push(key);
+            }
+            keys.forEach(key => localStorage.removeItem(key));
+        }
+
+        // 渲染表格
+        function renderTable(tab) {
+            let timeList = getTimeList(currentNum, tab);
+            // 兜底：空列表添加默认值
+            if (!timeList || timeList.length === 0) {
+                timeList = ['默认时段'];
+                saveTimeList(currentNum, tab, timeList);
+            }
+
+            // 清空表格
+            els.table.innerHTML = '';
+
+            // 表头
+            const thead = document.createElement('thead');
+            const header = document.createElement('tr');
+            header.innerHTML = '<th>时间</th>';
+            jobs.forEach(name => header.innerHTML += `<th>${name}</th>`);
+            thead.appendChild(header);
+            els.table.appendChild(thead);
+
+            // 表体
+            const tbody = document.createElement('tbody');
+            timeList.forEach((time, idx) => {
+                const row = document.createElement('tr');
+                // 时间列
+                row.innerHTML = `<td><input type="text" class="time-input" data-idx="${idx}" value="${time}"></td>`;
+                // 岗位列
+                jobs.forEach((_, jdx) => {
+                    const key = `${currentNum}_${tab}_${timeList[idx]}_job${jdx}`;
+                    const val = localStorage.getItem(key) || '';
+                    row.innerHTML += `<td><input type="text" class="edit-input" data-idx="${idx}" data-jdx="${jdx}" data-key="${key}" value="${val}"></td>`;
+                });
+                tbody.appendChild(row);
+            });
+            els.table.appendChild(tbody);
+
+            // 更新行删除按钮
+            updateRowDelBtn();
+
+            // 绑定时间输入事件
+            document.querySelectorAll('.time-input').forEach(input => {
+                input.addEventListener('blur', function() {
+                    const idx = parseInt(this.dataset.idx);
+                    setTimeout(() => saveTimeInput.call(this, currentNum, tab, timeList), 50);
+                });
+                input.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        document.querySelector(`.edit-input[data-idx="${this.dataset.idx}"][data-jdx="0"]`)?.focus();
+                    }
+                });
+            });
+
+            // 绑定岗位输入事件
+            document.querySelectorAll('.edit-input').forEach(input => {
+                input.addEventListener('input', () => localStorage.setItem(input.dataset.key, input.value));
+                input.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const idx = parseInt(this.dataset.idx);
+                        const jdx = parseInt(this.dataset.jdx);
+                        const nextJob = document.querySelector(`.edit-input[data-idx="${idx}"][data-jdx="${jdx + 1}"]`);
+                        if (nextJob) {
+                            nextJob.focus();
+                        } else {
+                            document.querySelector(`.time-input[data-idx="${idx + 1}"]`)?.focus();
+                        }
+                    }
+                });
+            });
+
+            // 恢复焦点
+            setTimeout(() => {
+                if (focusTarget.type === 'time' && focusTarget.index >= 0) {
+                    const input = document.querySelector(`.time-input[data-idx="${focusTarget.index}"]`);
+                    if (input) {
+                        input.focus();
+                        input.selectionStart = input.selectionEnd = input.value.length;
+                    }
+                } else if (focusTarget.type === 'job' && focusTarget.index >= 0 && focusTarget.jobIndex >= 0) {
+                    const input = document.querySelector(`.edit-input[data-idx="${focusTarget.index}"][data-jdx="${focusTarget.jobIndex}"]`);
+                    if (input) {
+                        input.focus();
+                        input.selectionStart = input.selectionEnd = input.value.length;
+                    }
+                }
+                focusTarget = { type: '', index: -1, jobIndex: -1 };
+            }, 100);
+        }
+
+        // 保存时间输入
+        function saveTimeInput(page, tab, list) {
+            const idx = parseInt(this.dataset.idx);
+            const val = this.value.trim();
+            const newList = [...list];
+            newList[idx] = val;
+            saveTimeList(page, tab, newList);
+
+            // 记录焦点
+            const active = document.activeElement;
+            if (active.classList.contains('time-input')) {
+                focusTarget = { type: 'time', index: parseInt(active.dataset.idx), jobIndex: -1 };
+            } else if (active.classList.contains('edit-input')) {
+                focusTarget = { type: 'job', index: parseInt(active.dataset.idx), jobIndex: parseInt(active.dataset.jdx) };
+            }
+
+            renderTable(tab);
+        }
+    </script>
+</body>
+</html>
